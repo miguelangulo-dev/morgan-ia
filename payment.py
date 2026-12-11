@@ -40,11 +40,42 @@ SUCCESS_URL = os.getenv("SUCCESS_URL", f"{DOMAIN}/pago-exitoso")
 CANCEL_URL = os.getenv("CANCEL_URL", f"{DOMAIN}/pago-cancelado")
 STRIPE_PRICE_ID = os.getenv("STRIPE_PRICE_ID", "")  # opcional
 
-async def create_payment_link(amount_mxn: int, reference_id: str, description: str) -> str:
+# ---------- Cobro por transferencia SPEI (confirmacion manual del admin) ----------
+# PAYMENT_MODE=spei (default) usa SPEI; plata = links de Banco Plata desde Google Sheets;
+# stripe vuelve al link de Stripe.
+PAYMENT_MODE = os.getenv("PAYMENT_MODE", "spei").lower()
+SPEI_CLABE = os.getenv("SPEI_CLABE", "")
+SPEI_BANCO = os.getenv("SPEI_BANCO", "")
+SPEI_BENEFICIARIO = os.getenv("SPEI_BENEFICIARIO", "SINCRONIA TECH DEVELOPERS")
+
+def spei_reference(chart_id: str) -> str:
+    """Referencia corta y unica por carta: MG + primeros 6 caracteres del id."""
+    return "MG" + str(chart_id).replace("-", "")[:6].upper()
+
+def spei_instructions(chart_id: str, amount_mxn, lang: str = "es") -> str:
+    ref = spei_reference(chart_id)
+    if lang == "en":
+        return (f"Bank transfer (SPEI):\nBank: {SPEI_BANCO}\nBeneficiary: {SPEI_BENEFICIARIO}\n"
+                f"CLABE: {SPEI_CLABE}\nAmount: ${amount_mxn}.00 MXN\nReference/concept: {ref}\n\n"
+                f"Then send a photo of your receipt here.")
+    return (f"Transferencia SPEI:\nBanco: {SPEI_BANCO}\nBeneficiario: {SPEI_BENEFICIARIO}\n"
+            f"CLABE: {SPEI_CLABE}\nMonto: ${amount_mxn}.00 MXN\nConcepto/referencia: {ref}\n\n"
+            f"Despues manda aqui la foto de tu comprobante.")
+
+def plata_text(link: str, chart_id: str, lang: str = "es") -> str:
+    ref = spei_reference(chart_id)
+    if lang == "en":
+        return f"{link}\n\nReference: {ref} (single-use link)\nThen send a photo of your receipt here."
+    return f"{link}\n\nReferencia: {ref} (link de un solo uso)\nDespues manda aqui la foto de tu comprobante."
+
+async def create_payment_link(amount_mxn: int, reference_id: str, description: str, lang: str = "es") -> str:
     """
     Crea link de pago persistente (fix Todo listo) sin romper webhook
     reference_id = NatalChart.id
+    En modo SPEI regresa las instrucciones de transferencia en lugar del link.
     """
+    if PAYMENT_MODE == "spei":
+        return spei_instructions(reference_id, amount_mxn, lang)
     # Metadata compatible con webhook viejo y nuevo
     meta = {"natal_chart_id": str(reference_id), "chart_id": str(reference_id)}
 

@@ -15,7 +15,9 @@ from models import ConversationState, NatalChart, Invoice
 from utils_whatsapp import WhatsAppClient
 from agentes_claude_astro import AstroAgent
 from pdf_generator import build_natal_chart_pdf
-from payment import create_payment_link
+from payment import create_payment_link, spei_reference, spei_instructions, plata_text
+import payment
+import plata_links
 import facturacion as fx
 
 logger = logging.getLogger(__name__)
@@ -23,6 +25,7 @@ wa = WhatsAppClient()
 astro = AstroAgent()
 PRICE_MXN = 89
 ADMIN_KEY = os.getenv("MORGANIA_ADMIN_KEY", "")  # se configura en Railway
+ADMIN_PHONE = re.sub(r"\D", "", os.getenv("MORGANIA_ADMIN_PHONE", ""))  # quien confirma pagos SPEI
 TERMS_URL = "www.sincron-ia.com.mx"
 
 # ---------- Textos fijos ES/EN ----------
@@ -59,6 +62,7 @@ MSG = {
                    "Para recibir tu PDF completo, paga ${p} MXN aqui:\n{u}\n\n"
                    "En cuanto se confirme, te lo envio aqui mismo."),
         "cont": "Deseas continuar?", "b_paid": "Ya pague / Reenviar",
+        "proof_ok": "Recibi tu comprobante. En cuanto confirmemos el deposito te envio tu lectura aqui mismo.",
         "err": "Las runas se nublaron un momento ☁️... Intenta de nuevo escribiendo 'hola'.",
         "delivered": "Aqui esta tu destino completo 📜, {n}. 🧙🏻‍♀️ Gracias por confiar en Morgania.",
         "restart": "Escribe 'hola' para comenzar.",
@@ -110,6 +114,7 @@ MSG = {
                    "To receive your full PDF, pay ${p} MXN here:\n{u}\n\n"
                    "As soon as it's confirmed, I'll send it right here."),
         "cont": "Continue?", "b_paid": "I paid / Resend",
+        "proof_ok": "I received your receipt. As soon as the deposit is confirmed, I will send your reading right here.",
         "err": "The runes clouded for a moment☁️... Try again by typing 'hi'.",
         "delivered": "Here is your complete destiny 📜, {n}. Thank you for trusting Morgania.",
         "restart": "Type 'hi' to start.",
@@ -225,6 +230,11 @@ async def handle_incoming_text(db, phone, text):
         except Exception as e:
             logger.error(f"Error reporte admin: {e}", exc_info=True); rep = "No pude generar el reporte."
         await wa.send_text(phone, rep); return
+
+    # Admin confirma un pago SPEI: "pago MG1A2B3C"
+    m = re.fullmatch(r"(?i)pago\s+(MG[0-9A-F]{6})", text_clean)
+    if m and _is_admin(phone):
+        await _confirmar_pago_spei(db, phone, m.group(1).upper()); return
 
     state = await get_or_create_state(db, phone)
     step = state.current_step
@@ -511,9 +521,7 @@ async def _generate_and_prepare_payment(db, state, phone):
             pdf_ready=True, payment_status="pending")
         db.add(chart); await db.commit(); await db.refresh(chart)
 
-        payment_url = await create_payment_link(
-            amount_mxn=PRICE_MXN, reference_id=chart.id,
-            description=f"Carta Astral + 5 Tarot - {full_name}")
+        payment_url = await _payment_text(phone, chart.id, full_name, lang)
         await save_state(db, state, step="AWAITING_PAYMENT",
                          data_update={"chart_id": chart.id, "payment_url": payment_url})
         await wa.send_text(phone, T(lang, "sealed",
@@ -524,6 +532,68 @@ async def _generate_and_prepare_payment(db, state, phone):
     except Exception as e:
         logger.error(f"Error generando: {e}", exc_info=True)
         await wa.send_text(phone, T(lang, "err")); await save_state(db, state, step="MENU")
+
+# ---------- Pago por SPEI (confirmacion manual) ----------
+def _is_admin(phone):
+    p = re.sub(r"\D", "", phone or "")
+    return bool(ADMIN_PHONE) and p[-10:] == ADMIN_PHONE[-10:]
+
+async def handle_payment_proof(db, phone):
+    """El cliente manda foto o PDF del comprobante: se le confirma y se avisa al admin."""
+    r = await db.execute(select(ConversationState).where(ConversationState.phone_number == phone))
+    st = r.scalar_one_or_none()
+    d = (st.collected_data or {}) if st else {}
+    lang = d.get("lang", "es")
+    if not st or st.current_step != "AWAITING_PAYMENT" or not d.get("chart_id"):
+        return
+    ref = spei_reference(d["chart_id"])
+    await wa.send_text(phone, T(lang, "proof_ok"))
+    if ADMIN_PHONE:
+        await wa.send_text(ADMIN_PHONE,
+            f"Comprobante recibido\nCliente: +{phone}\nReferencia: {ref}\nMonto: ${PRICE_MXN} MXN\n\n"
+            f"Verifica el deposito en tu banco y responde:\npago {ref}")
+
+async def _payment_text(phone, chart_id, full_name, lang):
+    """Texto de pago segun PAYMENT_MODE. En 'plata' toma un link libre de la hoja;
+    si no hay, cae a SPEI y avisa al admin."""
+    if payment.PAYMENT_MODE == "plata" and plata_links.configured():
+        link, libres = await plata_links.assign_link(spei_reference(chart_id), phone)
+        if link:
+            if 0 <= libres < plata_links.MIN_LIBRES and ADMIN_PHONE:
+                await wa.send_text(ADMIN_PHONE, f"Quedan {libres} links de Plata libres en la hoja. Genera mas.")
+            return plata_text(link, chart_id, lang)
+        if ADMIN_PHONE:
+            await wa.send_text(ADMIN_PHONE, "No hay links de Plata libres (o fallo la hoja). "
+                               f"Al cliente +{phone} se le dieron datos SPEI.")
+        return spei_instructions(chart_id, PRICE_MXN, lang)
+    return await create_payment_link(amount_mxn=PRICE_MXN, reference_id=chart_id,
+        description=f"Carta Astral + 5 Tarot - {full_name}", lang=lang)
+
+async def _find_pending_chart(db, ref):
+    prefix = ref[2:].lower()
+    r = await db.execute(select(NatalChart).where(NatalChart.id.like(f"{prefix}%"))
+                         .order_by(NatalChart.created_at.desc()))
+    return next((c for c in r.scalars().all() if not c.delivered), None)
+
+async def check_plata_payments(db):
+    """Cada minuto: filas marcadas 'pagado' en la hoja -> entrega PDF y marca 'entregado'."""
+    for row, ref in await plata_links.paid_rows():
+        chart = await _find_pending_chart(db, ref)
+        if not chart:
+            await plata_links.set_estado(row, "no encontrado"); continue
+        await deliver_paid_chart(db, chart)
+        await plata_links.set_estado(row, "entregado" if chart.delivered else "error envio")
+        if ADMIN_PHONE:
+            await wa.send_text(ADMIN_PHONE, f"{ref}: {'entregado' if chart.delivered else 'pagado, PDF no enviado'}"
+                                            f". Cliente +{chart.phone_number}")
+
+async def _confirmar_pago_spei(db, admin_phone, ref):
+    chart = await _find_pending_chart(db, ref)
+    if not chart:
+        await wa.send_text(admin_phone, f"No encontre una carta pendiente con {ref}."); return
+    await deliver_paid_chart(db, chart)
+    estado = "entregado" if chart.delivered else "pagado, pero el PDF no se pudo enviar (el cliente puede tocar Reenviar)"
+    await wa.send_text(admin_phone, f"{ref}: {estado}. Cliente +{chart.phone_number}")
 
 async def deliver_paid_chart(db, chart):
     chart.payment_status = "paid"; await db.commit()

@@ -20,3 +20,4 @@ pyswisseph==2.10.3.2
 geopy==2.5.0
 tzfpy==2.1.2
 tzdata
+gspread==6.1.4

@@ -54,6 +54,8 @@ async def on_startup():
         logger.warning("⚠️ VERIFY_TOKEN vacio - Meta no podra verificar el webhook")
     # El scheduler arranca aqui, ya con el event loop de uvicorn corriendo
     scheduler.add_job(cleanup_inactive, 'interval', hours=1)
+    if os.getenv("PAYMENT_MODE", "").lower() == "plata":
+        scheduler.add_job(check_plata, 'interval', minutes=1, max_instances=1)
     scheduler.start()
 
 def get_session() -> AsyncSession:
@@ -149,6 +151,9 @@ async def _process_message(message: dict):
                 payload = message.get("button", {}).get("payload", "")
                 await flow.handle_button_reply(db, from_phone, payload)
             
+            elif message_type in ("image", "document"):
+                await flow.handle_payment_proof(db, from_phone)
+            
             else:
                 logger.info(f"ℹ️ Tipo de mensaje no manejado todavía: {message_type}")
     except Exception as e:
@@ -230,6 +235,14 @@ async def pago_cancelado(request: Request):
 # ============================================================================
 # Cleanup automático de inactivos
 # ============================================================================
+
+async def check_plata():
+    """Revisa la hoja de links de Plata y entrega lo que Miguel marco como 'pagado'."""
+    try:
+        async with get_session() as db:
+            await flow.check_plata_payments(db)
+    except Exception as e:
+        logger.error(f"Error revisando pagos de Plata: {e}", exc_info=True)
 
 async def cleanup_inactive():
     async with get_session() as db:
