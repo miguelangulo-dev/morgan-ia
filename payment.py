@@ -65,8 +65,10 @@ def spei_instructions(chart_id: str, amount_mxn, lang: str = "es") -> str:
 def plata_text(link: str, chart_id: str, lang: str = "es") -> str:
     ref = spei_reference(chart_id)
     if lang == "en":
-        return f"{link}\n\nReference: {ref} (single-use link)\nThen send a photo of your receipt here."
-    return f"{link}\n\nReferencia: {ref} (link de un solo uso)\nDespues manda aqui la foto de tu comprobante."
+        return (f"Card (single-use link):\n{link}\n\nOr no-fee bank transfer:\n"
+                + spei_instructions(chart_id, 89, lang))
+    return (f"Con tarjeta (link de un solo uso):\n{link}\n\nO por transferencia sin comision:\n"
+            + spei_instructions(chart_id, 89, lang))
 
 async def create_payment_link(amount_mxn: int, reference_id: str, description: str, lang: str = "es") -> str:
     """
