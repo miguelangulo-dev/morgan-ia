@@ -136,7 +136,7 @@ def _lang_instr(lang: str) -> str:
 class AstroAgent:
     def __init__(self):
         self.client = anthropic.Anthropic(api_key=CLAUDE_API_KEY)
-        self.model = "claude-sonnet-4-5"
+        self.model = "claude-sonnet-5-5"
         self.book = _load_book()
 
     def _chart_prompt(self, birth_date, birth_time, birth_place, gender, lang, eph=None):
