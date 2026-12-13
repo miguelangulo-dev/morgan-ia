@@ -18,6 +18,12 @@ def _extract_json(raw: str) -> str:
         if m:
             t = m.group(1).strip()
     return t.strip()
+    
+def _resp_text(resp) -> str:
+    """Junta el texto de todos los bloques de la respuesta (los modelos nuevos
+    pueden mandar primero un bloque que no es texto)."""
+    return "".join(getattr(b, "text", "") or "" for b in resp.content
+                   if getattr(b, "type", "") == "text")
 
 TAROT_DIR = os.path.join(os.path.dirname(__file__), "TarotEgipcio")
 
@@ -206,7 +212,7 @@ REGLAS (CRITICO - respeta el limite de caracteres de cada campo):
                 messages=[{"role": "user", "content":
                            self._chart_prompt(birth_date, birth_time, birth_place, gender, lang, eph)}],
             )
-            raw = _extract_json(resp.content[0].text)
+            raw = _extract_json(_resp_text(resp))
             if not raw:
                 raise ValueError("Claude devolvio vacio (chart)")
             result = json.loads(raw)
@@ -273,7 +279,7 @@ REGLAS:
                 model=self.model, max_tokens=8000,
                 messages=[{"role": "user", "content": prompt}],
             )
-            raw = _extract_json(resp.content[0].text)
+            raw = _extract_json(_resp_text(resp))
             if not raw:
                 raise ValueError("Claude devolvio vacio (tarot)")
             result = json.loads(raw)
