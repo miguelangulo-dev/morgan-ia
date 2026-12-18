@@ -38,7 +38,7 @@ SIGN_PREFIX = {
 COORDS = {
     "carta_astral": {
         "nombre": (0.05, 0.045), "datos": (0.95, 0.045),
-        "planetas": (0.50, 0.517), "box_pl": 0.70,
+        "planetas": (0.50, 0.545), "box_pl": 0.70,
         "ac": (0.31, 0.685), "dc": (0.69, 0.685),
         "mc": (0.31, 0.830), "ic": (0.69, 0.830),
         "box": 0.30,
@@ -46,23 +46,119 @@ COORDS = {
         "rueda": (0.50, 0.290), "r_rueda": 0.20,
     },
     "afinidades": {
-        "polaridad": (0.31, 0.207), "amistad": (0.69, 0.207),
-        "fisica": (0.31, 0.367),   "intelectual": (0.69, 0.367),
-        "chino": (0.31, 0.587),    "celta": (0.69, 0.587),
-        "maya": (0.31, 0.740),     "egipcio": (0.69, 0.740),
+        "polaridad": (0.31, 0.237), "amistad": (0.69, 0.237),
+        "fisica": (0.31, 0.397),   "intelectual": (0.69, 0.397),
+        "chino": (0.31, 0.617),    "celta": (0.69, 0.617),
+        "maya": (0.31, 0.770),     "egipcio": (0.69, 0.770),
         "box": 0.30,
     },
     "tarot": {
-        "q1": (0.50, 0.175), "q2": (0.50, 0.307), "q3": (0.50, 0.430),
-        "q4": (0.50, 0.560), "q5": (0.50, 0.695), "box": 0.72,
+        "q1": (0.50, 0.220), "q2": (0.50, 0.352), "q3": (0.50, 0.475),
+        "q4": (0.50, 0.605), "q5": (0.50, 0.740), "box": 0.72,
     },
     "horoscopo": {
-        "amor": (0.50, 0.227), "trabajo": (0.50, 0.392),
-        "dinero": (0.50, 0.552), "salud": (0.50, 0.712),
+        "amor": (0.50, 0.224), "trabajo": (0.50, 0.383),
+        "dinero": (0.50, 0.540), "salud": (0.50, 0.697),
         "dia": (0.40, 0.785), "color": (0.40, 0.810), "numero": (0.40, 0.835),
         "box": 0.68,
     },
 }
+
+# ---------- Titulos y etiquetas bilingues (dibujados por codigo) ----------
+# (x, y) en % de la hoja. x = donde empieza el texto en espanol; y = linea base.
+# "c" = centrado sobre el centro del texto en espanol (asi el ingles queda alineado igual)
+# "l" = pegado a la izquierda en x.  Tamano: "t" titulo, "e" etiqueta.
+LABELS = {
+    "carta_astral": [
+        ("pos_planet", 32, 12, "c", "t"), ("carta", 42, 48, "c", "t"),
+        ("ac", 25, 63.5, "l", "e"), ("dc", 63, 63.5, "l", "e"),
+        ("mc", 25, 76.5, "l", "e"), ("ic", 63, 76.5, "l", "e"),
+    ],
+    "afinidades": [
+        ("afin", 35, 12, "c", "t"),
+        ("polaridad", 27, 19, "c", "e"), ("amistad", 64, 19, "c", "e"),
+        ("fisica", 27, 35, "c", "e"), ("intelectual", 64, 35, "c", "e"),
+        ("signos", 35, 51, "c", "t"),
+        ("chino", 27, 56, "c", "e"), ("celta", 64, 56, "c", "e"),
+        ("maya", 27, 68, "c", "e"), ("egipcio", 64, 68, "c", "e"),
+    ],
+    "horoscopo": [
+        ("horo", 26, 13, "c", "t"),
+        ("amor", 40, 18, "c", "e"), ("trabajo", 40, 33, "c", "e"),
+        ("dinero", 40, 48, "c", "e"), ("salud", 40, 63, "c", "e"),
+        ("dia", 15, 80, "l", "e"), ("color", 15, 83, "l", "e"), ("numero", 15, 86, "l", "e"),
+    ],
+    "tarot": [
+        ("tarot", 35, 13, "c", "t"),
+        ("q1", 15, 21.6, "l", "e"), ("q2", 15, 34.2, "l", "e"), ("q3", 15, 46.9, "l", "e"),
+        ("q4", 15, 59.5, "l", "e"), ("q5", 15, 72.5, "l", "e"),
+    ],
+}
+# Nombre · lugar · fecha · hora: un solo renglon centrado arriba de los planetas (x, y en %)
+DATOS_POS, DATOS_MAX_W = (50, 51), 70
+
+TXT = {
+    "es": {
+        "pos_planet": "Posición Planetaria", "carta": "Carta Astral",
+        "ac": "Ascendente", "dc": "Descendente", "mc": "Medio Cielo", "ic": "Fondo de Cielo",
+        "afin": "Afinidades Zodiacales", "polaridad": "Polaridad", "amistad": "Amistad",
+        "fisica": "Física", "intelectual": "Intelectual", "signos": "Signos Zodiacales",
+        "chino": "Chino", "celta": "Celta", "maya": "Maya", "egipcio": "Egipcio",
+        "horo": "Horóscopo de la Semana", "amor": "Amor y relaciones:",
+        "trabajo": "Trabajo y carrera:", "dinero": "Dinero y finanzas:",
+        "salud": "Salud y bienestar:", "dia": "Día de la suerte:",
+        "color": "Color de la suerte:", "numero": "Número de la suerte:",
+        "tarot": "Lectura de Tarot",
+        "q1": "Pregunta 1:", "q2": "Pregunta 2:", "q3": "Pregunta 3:",
+        "q4": "Pregunta 4:", "q5": "Pregunta 5:",
+        "no_time": "Hora N/D", "no_place": "No especificado",
+    },
+    "en": {
+        "pos_planet": "Planetary Positions", "carta": "Natal Chart",
+        "ac": "Ascendant", "dc": "Descendant", "mc": "Midheaven", "ic": "Imum Coeli",
+        "afin": "Zodiac Affinities", "polaridad": "Polarity", "amistad": "Friendship",
+        "fisica": "Physical", "intelectual": "Intellectual", "signos": "Zodiac Signs",
+        "chino": "Chinese", "celta": "Celtic", "maya": "Mayan", "egipcio": "Egyptian",
+        "horo": "Weekly Horoscope", "amor": "Love & Relationships:",
+        "trabajo": "Work & Career:", "dinero": "Money & Finances:",
+        "salud": "Health & Wellness:", "dia": "Lucky day:",
+        "color": "Lucky color:", "numero": "Lucky number:",
+        "tarot": "Tarot Reading",
+        "q1": "Question 1:", "q2": "Question 2:", "q3": "Question 3:",
+        "q4": "Question 4:", "q5": "Question 5:",
+        "no_time": "Time N/A", "no_place": "Not specified",
+    },
+}
+SERIF = "CormorantGaramond-SemiBoldItalic.ttf"
+SIZE_T, SIZE_E = 130, 84   # titulo / etiqueta (px en hoja de 2500 de ancho)
+
+def _serif(size):
+    try:
+        return ImageFont.truetype(os.path.join(FONTS_DIR, SERIF), size)
+    except Exception:
+        return _font(int(size * 0.8), True)  # respaldo: DejaVu
+
+def _draw_labels(d, page, lang, W, H):
+    """Dibuja titulos/etiquetas de la hoja. Devuelve {clave: (x_fin, y)} para escribir despues."""
+    es, tx = TXT["es"], TXT.get(lang, TXT["es"])
+    ends = {}
+    for key, xp, yp, mode, size in LABELS[page]:
+        f = _serif(SIZE_T if size == "t" else SIZE_E)
+        x, y = int(W * xp / 100), int(H * yp / 100)
+        if mode == "c":
+            x += int(d.textlength(es[key], font=f) / 2)
+            d.text((x, y), tx[key], fill=DARK, font=f, anchor="ms")
+        else:
+            d.text((x, y), tx[key], fill=DARK, font=f, anchor="ls")
+            ends[key] = (x + int(d.textlength(tx[key], font=f)), y)
+    return ends
+
+def _lang_of(reading):
+    lang = (reading or {}).get("lang")
+    if lang in TXT:
+        return lang
+    pp = (reading or {}).get("planetary_positions") or {}
+    return "en" if "Sun" in pp else "es"
 
 def _font(size, bold=False):
     fname = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
@@ -139,7 +235,9 @@ def _open_tpl(name):
 SIGN_GLYPHS = "\u2648\u2649\u264A\u264B\u264C\u264D\u264E\u264F\u2650\u2651\u2652\u2653"
 PLANET_GLYPHS = {"Sol": "\u2609", "Luna": "\u263D", "Mercurio": "\u263F", "Venus": "\u2640",
                  "Marte": "\u2642", "Jupiter": "\u2643", "Saturno": "\u2644",
-                 "Urano": "\u2645", "Neptuno": "\u2646", "Pluton": "\u2647"}
+                 "Urano": "\u2645", "Neptuno": "\u2646", "Pluton": "\u2647",
+                 "Sun": "\u2609", "Moon": "\u263D", "Mercury": "\u263F", "Mars": "\u2642",
+                 "Saturn": "\u2644", "Uranus": "\u2645", "Neptune": "\u2646", "Pluto": "\u2647"}
 ASPECTS = [(180, 7, (150, 45, 35)), (90, 6, (150, 45, 35)),   # tensos: rojo
            (120, 6, (40, 90, 140)), (60, 4, (40, 90, 140))]   # armonicos: azul
 SS = 2  # supersampling para lineas suaves
@@ -248,8 +346,11 @@ def build_natal_chart_pdf(full_name, birth_date, birth_time, reading: dict):
     safe = "".join(c for c in (full_name or "cliente") if c.isalnum() or c == " ").strip().replace(" ", "_")
     pdf_path = os.path.join(OUTPUT_DIR, f"{safe}_{ts}.pdf")
 
+    lang = _lang_of(reading); tx = TXT[lang]
     western = reading.get("zodiac_western", "")
-    place = reading.get("birth_place", "No especificado")
+    place = reading.get("birth_place") or tx["no_place"]
+    if place in ("No especificado", "Not specified"):
+        place = tx["no_place"]
     planets = reading.get("planetary_positions", {}) or {}
     horo = reading.get("horoscopo", {}) or {}
     tarot = reading.get("tarot_readings", []) or []
@@ -268,16 +369,19 @@ def build_natal_chart_pdf(full_name, birth_date, birth_time, reading: dict):
     img = _open_tpl(TPL_CARTA)
     if img:
         d = ImageDraw.Draw(img); W, H = img.size; c = COORDS["carta_astral"]
-        d.text((int(W*c["nombre"][0]), int(H*c["nombre"][1])), full_name or "",
-               fill=DARK, font=f_reg, anchor="la")
-        d.text((int(W*c["datos"][0]), int(H*c["datos"][1])),
-               f"{birth_date}   {birth_time or 'Hora N/D'}   {place}",
-               fill=DARK, font=f_small, anchor="ra")
+        _draw_labels(d, "carta_astral", lang, W, H)
+        datos = "  ·  ".join(x for x in (full_name, place, str(birth_date or ""),
+                                          birth_time or tx["no_time"]) if x)
+        size = 64
+        while size > 40 and d.textlength(datos, font=_serif(size)) > W * DATOS_MAX_W / 100:
+            size -= 2  # si no cabe en un renglon, achica la letra
+        d.text((int(W*DATOS_POS[0]/100), int(H*DATOS_POS[1]/100)), datos,
+               fill=DARK, font=_serif(size), anchor="ms")
         try:
             _draw_wheel(img, reading.get("wheel"), *c["rueda"], c["r_rueda"])
         except Exception as e:
             logger.error(f"No pude dibujar la rueda: {e}", exc_info=True)
-        planets_txt = "   ".join(f"{k}: {v}" for k, v in planets.items())
+        planets_txt = "   ".join(f"{PLANET_GLYPHS.get(k, '')} {k}: {v}".strip() for k, v in planets.items())
         _centered(d, planets_txt, *c["planetas"], W, H, f_small, c["box_pl"], 6, GAP_S, GOLD)
         _centered(d, reading.get("ascendente", ""),  *c["ac"], W, H, f_small, c["box"], 6, GAP_S)
         _centered(d, reading.get("descendente", ""), *c["dc"], W, H, f_small, c["box"], 6, GAP_S)
@@ -289,6 +393,7 @@ def build_natal_chart_pdf(full_name, birth_date, birth_time, reading: dict):
     img = _open_tpl(TPL_AFIN)
     if img:
         d = ImageDraw.Draw(img); W, H = img.size; c = COORDS["afinidades"]
+        _draw_labels(d, "afinidades", lang, W, H)
         _centered(d, reading.get("afinidad_polaridad", ""),   *c["polaridad"],   W, H, f_small, c["box"], 6, GAP_S)
         _centered(d, reading.get("afinidad_amistad", ""),     *c["amistad"],     W, H, f_small, c["box"], 6, GAP_S)
         _centered(d, reading.get("afinidad_fisica", ""),      *c["fisica"],      W, H, f_small, c["box"], 6, GAP_S)
@@ -303,8 +408,16 @@ def build_natal_chart_pdf(full_name, birth_date, birth_time, reading: dict):
     img = _open_tpl(TPL_TAROT)
     if img:
         d = ImageDraw.Draw(img); W, H = img.size; c = COORDS["tarot"]
+        ends = _draw_labels(d, "tarot", lang, W, H)
         for i, t in enumerate(tarot[:5], 1):
             cx, cy = c[f"q{i}"]
+            q = t.get("question", "")
+            if q:  # la pregunta del cliente, adelante de "Pregunta N:"
+                x0, y0 = ends[f"q{i}"]
+                fq = _serif(60)
+                lines = _wrap(d, q, fq, int(W * 0.85) - x0 - 25)[:2]
+                for k, ln in enumerate(lines):
+                    d.text((x0 + 25, y0 + k * 66), ln, fill=DARK, font=fq, anchor="ls")
             cards = t.get("cards", t.get("card", ""))
             head = f"{cards}  ->  {t.get('answer','')}"
             d.text((int(W*cx), int(H*cy)), head, fill=GOLD, font=f_lbl, anchor="ma")
@@ -315,13 +428,15 @@ def build_natal_chart_pdf(full_name, birth_date, birth_time, reading: dict):
     img = _open_tpl(TPL_HORO)
     if img:
         d = ImageDraw.Draw(img); W, H = img.size; c = COORDS["horoscopo"]
+        ends = _draw_labels(d, "horoscopo", lang, W, H)
         _centered(d, horo.get("amor", ""),    *c["amor"],    W, H, f_small, c["box"], 6, GAP_S)
         _centered(d, horo.get("trabajo", ""), *c["trabajo"], W, H, f_small, c["box"], 6, GAP_S)
         _centered(d, horo.get("dinero", ""),  *c["dinero"],  W, H, f_small, c["box"], 6, GAP_S)
         _centered(d, horo.get("salud", ""),   *c["salud"],   W, H, f_small, c["box"], 6, GAP_S)
-        d.text((int(W*c["dia"][0]),    int(H*c["dia"][1])),    str(horo.get("dia_suerte", "")),    fill=DARK, font=f_reg, anchor="lm")
-        d.text((int(W*c["color"][0]),  int(H*c["color"][1])),  str(horo.get("color_suerte", "")),  fill=DARK, font=f_reg, anchor="lm")
-        d.text((int(W*c["numero"][0]), int(H*c["numero"][1])), str(horo.get("numero_suerte", "")), fill=DARK, font=f_reg, anchor="lm")
+        # Valores de la suerte: en la misma linea, despues de su etiqueta
+        for k, field in (("dia", "dia_suerte"), ("color", "color_suerte"), ("numero", "numero_suerte")):
+            x0, y0 = ends[k]
+            d.text((x0 + 25, y0), str(horo.get(field, "")), fill=DARK, font=_serif(70), anchor="ls")
         pages.append(img)
 
     if not pages:
