@@ -498,6 +498,7 @@ async def _generate_and_prepare_payment(db, state, phone):
             raise ValueError("Claude no devolvio lectura valida")
         reading["birth_place"] = birth_place or "No especificado"
         reading["birth_gender"] = gender or "No especificado"
+        reading["lang"] = lang
 
         if questions:
             tarot = await astro.generate_tarot_reading(questions, lang=lang)
