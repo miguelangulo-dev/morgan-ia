@@ -115,3 +115,21 @@ class Invoice(Base):
     error = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     stamped_at = Column(DateTime, nullable=True)
+
+
+class Consent(Base):
+    """
+    Constancia de consentimientos (privacidad y terminos). NUNCA se borra:
+    sirve como prueba en una auditoria. Tabla nueva: create_all la crea sola.
+    Se pide en cada lectura nueva y se liga a la carta y al nombre de quien la dio.
+    """
+    __tablename__ = "consents"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    phone_number = Column(String(20), index=True)
+    kind = Column(String(20))            # privacidad | terminos
+    version = Column(String(20))         # version del texto aceptado
+    lang = Column(String(2), nullable=True)
+    chart_id = Column(String, index=True, nullable=True)
+    full_name = Column(String(300), nullable=True)
+    accepted_at = Column(DateTime, default=datetime.utcnow)

@@ -2,6 +2,7 @@
 conversation_flow.py - Reescrito
 - Restaura pregunta de LUGAR de nacimiento y agrega GENERO (para reporte)
 - Paso obligatorio de TERMINOS antes del pago
+- Permiso de uso de datos al inicio de cada lectura (tabla consents, nunca se borra)
 - Idioma ES/EN (textos fijos) + contenido de Claude en idioma del usuario
 - Clave maestra de admin -> reporte de ventas por WhatsApp
 - Tarot en llamada separada (no trunca el JSON)
@@ -11,7 +12,7 @@ from datetime import datetime
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models import ConversationState, NatalChart, Invoice
+from models import ConversationState, NatalChart, Invoice, Consent
 from utils_whatsapp import WhatsAppClient
 from agentes_claude_astro import AstroAgent
 from pdf_generator import build_natal_chart_pdf
@@ -27,6 +28,10 @@ PRICE_MXN = 89
 ADMIN_KEY = os.getenv("MORGANIA_ADMIN_KEY", "")  # se configura en Railway
 ADMIN_PHONE = re.sub(r"\D", "", os.getenv("MORGANIA_ADMIN_PHONE", ""))  # quien confirma pagos SPEI
 TERMS_URL = "www.sincron-ia.com.mx"
+PRIVACY_URL = "www.sincron-ia.com.mx/politica-de-privacidad/"
+# Version de los textos aceptados: si cambias el texto de privacidad o terminos, sube la fecha
+PRIVACY_VERSION = "2026-12-24"
+TERMS_VERSION = "2026-12-24"
 
 # ---------- Textos fijos ES/EN ----------
 MSG = {
@@ -39,6 +44,11 @@ MSG = {
                   "Pagas ${p} MXN solo cuando todo este listo.\n\nAceptas abrir tu destino?"),
         "b_yes": "Si, abrir mi destino", "b_no": "No por ahora", "choose": "Elige tu camino:",
         "later": "Entiendo... las estrellas esperaran✨. Escribe 'hola' cuando estes list@.",
+        "privacy": ("Antes de continuar ✋ necesito tu permiso 🫡 para usar tus datos y tener una conexión espiritual 👻. "
+                    "Tus datos son secretos 🤫: no se venden ni se comparten con terceros con fines comerciales, "
+                    f"y solo se usan para tu lectura, con fines de entretenimiento.\n📃 {PRIVACY_URL}"),
+        "b_priv_yes": "Sí, acepto", "b_priv_no": "No acepto",
+        "priv_no": "Entiendo ✋, sin tu permiso no puedo abrir tu destino. Escribe 'hola' si cambias de opinión.",
         "ask_name": "Para comenzar, dime tu nombre completo.",
         "short_name": "Ese nombre parece muy corto. Me compartes tu nombre completo?",
         "ask_date": "Gracias, {n}\n\nCual es tu fecha de nacimiento? (Ej: 15/03/1990)",
@@ -92,6 +102,11 @@ MSG = {
                   "You pay ${p} MXN only when everything is ready.\n\nDo you accept to open your destiny?"),
         "b_yes": "Yes, open it", "b_no": "Not now", "choose": "Choose your path:",
         "later": "I understand... the stars will wait✨. Type 'hi' when you are ready.",
+        "privacy": ("Before we continue ✋, I need your permission 🫡 to use your data to make a spiritual connection 👻. "
+                    "Your data is secret 🤫: it is never sold or shared with third parties for commercial purposes, "
+                    f"and it's only used for your reading, for entertainment purposes.\n📃 {PRIVACY_URL}"),
+        "b_priv_yes": "Yes, I accept", "b_priv_no": "I don't accept",
+        "priv_no": "I understand ✋, without your permission I can't open your destiny. Type 'hi' if you change your mind.",
         "ask_name": "To begin, tell me your full name.",
         "short_name": "That name seems too short. Can you share your full name?",
         "ask_date": "Thank you, {n}\n\nWhat is your date of birth? (e.g. 15/03/1990)",
@@ -192,6 +207,27 @@ async def get_or_create_state(db, phone):
         db.add(st); await db.commit(); await db.refresh(st)
     return st
 
+async def _registrar_consent(db, state, phone, kind, version, lang):
+    """Guarda la aceptacion en la tabla consents (no se borra) y anota su id en la sesion."""
+    try:
+        c = Consent(phone_number=phone, kind=kind, version=version, lang=lang)
+        db.add(c); await db.commit(); await db.refresh(c)
+        ids = list((state.collected_data or {}).get("consent_ids") or []) + [c.id]
+        await save_state(db, state, data_update={"consent_ids": ids})
+    except Exception as e:
+        logger.error(f"No pude registrar consentimiento {kind} de {phone}: {e}", exc_info=True)
+
+async def _ligar_consents(db, ids, chart_id, full_name):
+    """Liga los consentimientos de esta lectura a la carta y al nombre de quien los dio."""
+    try:
+        for cid in ids or []:
+            c = await db.get(Consent, cid)
+            if c:
+                c.chart_id, c.full_name = chart_id, full_name
+        await db.commit()
+    except Exception as e:
+        logger.error(f"No pude ligar consentimientos a chart {chart_id}: {e}", exc_info=True)
+
 async def save_state(db, state, step=None, data_update=None):
     if step: state.current_step = step
     if data_update:
@@ -251,10 +287,21 @@ async def handle_incoming_text(db, phone, text):
         lang = _detect_lang(text_clean)
         await save_state(db, state, data_update={"lang": lang})
         await wa.send_text(phone, T(lang, "intro1"))
-        await wa.send_text(phone, T(lang, "offer"))
-        await wa.send_buttons(phone, T(lang, "choose"),
-            buttons=[{"id":"quiero_carta","title":T(lang,"b_yes")},{"id":"no_gracias","title":T(lang,"b_no")}])
-        await save_state(db, state, step="AWAITING_SERVICE_CONFIRM"); return
+        await wa.send_buttons(phone, T(lang, "privacy"),
+            buttons=[{"id":"acepto_privacidad","title":T(lang,"b_priv_yes")},
+                     {"id":"no_acepto_privacidad","title":T(lang,"b_priv_no")}])
+        await save_state(db, state, step="AWAITING_PRIVACY", data_update={"consent_ids": []}); return
+
+    if step == "AWAITING_PRIVACY":
+        if text_clean == "acepto_privacidad" or _is_affirmative(text_clean):
+            await _registrar_consent(db, state, phone, "privacidad", PRIVACY_VERSION, lang)
+            await wa.send_text(phone, T(lang, "offer"))
+            await wa.send_buttons(phone, T(lang, "choose"),
+                buttons=[{"id":"quiero_carta","title":T(lang,"b_yes")},{"id":"no_gracias","title":T(lang,"b_no")}])
+            await save_state(db, state, step="AWAITING_SERVICE_CONFIRM")
+        else:
+            await wa.send_text(phone, T(lang, "priv_no")); await save_state(db, state, step="MENU")
+        return
 
     if step == "AWAITING_SERVICE_CONFIRM":
         if _is_affirmative(text_clean):
@@ -317,6 +364,7 @@ async def handle_incoming_text(db, phone, text):
 
     if step == "AWAITING_TERMS":
         if text_clean == "acepto_terminos" or _is_affirmative(text_clean):
+            await _registrar_consent(db, state, phone, "terminos", TERMS_VERSION, lang)
             await save_state(db, state, step="GENERATING",
                              data_update={"terms_accepted": True,
                                           "terms_accepted_at": datetime.utcnow().isoformat()})
@@ -473,6 +521,7 @@ async def handle_button_reply(db, phone, button_id):
     mapping = {"quiero_carta":"si","no_gracias":"no",
                "genero_m":"genero_m","genero_f":"genero_f","genero_x":"genero_x",
                "acepto_terminos":"acepto_terminos",
+               "acepto_privacidad":"acepto_privacidad","no_acepto_privacidad":"no_acepto_privacidad",
                "factura_si":"factura_si","factura_no":"factura_no"}
     await handle_incoming_text(db, phone, mapping.get(button_id, button_id))
 
@@ -521,6 +570,7 @@ async def _generate_and_prepare_payment(db, state, phone):
             interpretation_json=reading, cover_used=cover_used, pdf_path=pdf_path,
             pdf_ready=True, payment_status="pending")
         db.add(chart); await db.commit(); await db.refresh(chart)
+        await _ligar_consents(db, data.get("consent_ids"), chart.id, full_name)
 
         payment_url = await _payment_text(phone, chart.id, full_name, lang)
         await save_state(db, state, step="AWAITING_PAYMENT",
