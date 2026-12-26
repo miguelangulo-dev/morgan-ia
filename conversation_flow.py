@@ -53,6 +53,7 @@ MSG = {
         "short_name": "Ese nombre parece muy corto. Me compartes tu nombre completo?",
         "ask_date": "Gracias, {n}\n\nCual es tu fecha de nacimiento? (Ej: 15/03/1990)",
         "bad_date": "No pude leer esa fecha. Usa DD/MM/AAAA, ej: 15/03/1990",
+        "minor": "Lo siento ✋ Morgania solo puede leer el destino de mayores de 18 años. Las estrellas te esperarán 🌙",
         "ask_time": "Y a que hora naciste? ⏳ (Ej: 14:30)\nSi no la sabes, escribe 'no se'.",
         "bad_time": "No pude leer esa hora. Usa HH:MM (24h), ej: 14:30, o escribe 'no se'.",
         "ask_place": "En que ciudad naciste? 📌 (Ej: CDMX, Mexico)\nSi no lo sabes, escribe 'no se'.",
@@ -111,6 +112,7 @@ MSG = {
         "short_name": "That name seems too short. Can you share your full name?",
         "ask_date": "Thank you, {n}\n\nWhat is your date of birth? (e.g. 15/03/1990)",
         "bad_date": "I couldn't read that date. Use DD/MM/YYYY, e.g. 15/03/1990",
+        "minor": "Sorry ✋ Morgania can only read the destiny of people 18 and older. The stars will wait for you 🌙",
         "ask_time": "And what time were you born? ⏳ (e.g. 14:30)\nIf you don't know, type 'idk'.",
         "bad_time": "I couldn't read that time. Use HH:MM (24h), e.g. 14:30, or type 'idk'.",
         "ask_place": "In which city were you born? 📌 (e.g. Washington, DC)\nIf unknown, type 'idk'.",
@@ -321,6 +323,14 @@ async def handle_incoming_text(db, phone, text):
         bd = _parse_date(text_clean)
         if not bd:
             await wa.send_text(phone, T(lang, "bad_date")); return
+        dd, mm, yy = map(int, bd.split("/"))
+        hoy = datetime.utcnow().date()
+        edad = hoy.year - yy - ((hoy.month, hoy.day) < (mm, dd))
+        if edad < 0:
+            await wa.send_text(phone, T(lang, "bad_date")); return
+        if edad < 18:
+            await wa.send_text(phone, T(lang, "minor"))
+            await save_state(db, state, step="MENU", data_update={"full_name": None}); return
         await save_state(db, state, step="AWAITING_BIRTH_TIME", data_update={"birth_date": bd})
         await wa.send_text(phone, T(lang, "ask_time")); return
 
